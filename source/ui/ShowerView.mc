@@ -43,48 +43,6 @@ class ShowerView extends WatchUi.View {
     }
 }
 
-// Paused: frozen total time, START resumes, BACK finishes.
-class PausedView extends WatchUi.View {
-    public function initialize() {
-        View.initialize();
-    }
-
-    public function onUpdate(dc as Dc) as Void {
-        Draw.clear(dc);
-        var app = getApp();
-        var h = dc.getHeight();
-        Draw.text(dc, "Paused", h * 28 / 100, Draw.small(dc), Draw.OVER);
-        Draw.big(dc, ColdLogic.formatClock(app.elapsed), Graphics.COLOR_WHITE);
-        Draw.text(dc, "Target " + ColdLogic.formatClock(app.target), h * 68 / 100, Draw.small(dc),
-            Draw.DIM);
-        Icons.startMarker(dc, "play");
-        Icons.backMarker(dc, "stop");
-    }
-}
-
-class PausedDelegate extends KeyDelegate {
-    public function initialize() {
-        KeyDelegate.initialize();
-    }
-
-    public function onStartKey() as Boolean {
-        var app = getApp();
-        if (!app.acceptStart()) {
-            return true;
-        }
-        if (app.resumeShower()) {
-            Navigator.shower();
-        }
-        return true;
-    }
-
-    public function onBackKey() as Boolean {
-        getApp().finishShower();
-        Navigator.summary();
-        return true;
-    }
-}
-
 class ShowerDelegate extends KeyDelegate {
     public function initialize() {
         KeyDelegate.initialize();
@@ -96,7 +54,7 @@ class ShowerDelegate extends KeyDelegate {
             return true;
         }
         if (app.pauseShower()) {
-            Navigator.paused();
+            Navigator.pausedMenu();
         }
         return true;
     }

@@ -19,13 +19,15 @@ function testTouchChangesNothing(logger as Test.Logger) as Boolean {
     ok = ok && check(logger, touchConsumed(new KeyDelegate()), "base delegate");
     ok = ok && check(logger, touchConsumed(new HomeDelegate(new HomeView())), "home delegate");
     ok = ok && check(logger, touchConsumed(new ShowerDelegate()), "shower delegate");
-    ok = ok && check(logger, touchConsumed(new SummaryDelegate()), "summary delegate");
-    ok = ok && check(logger, touchConsumed(new PausedDelegate()), "paused delegate");
-    var view = new ConfirmView(false);
-    ok = ok && check(logger, touchConsumed(new ConfirmDelegate(view)), "confirm delegate");
+    ok = ok && check(logger, touchConsumed(new SavedDelegate()), "saved delegate");
+    var menuView = new PausedMenuView();
+    ok = ok && check(logger, touchConsumed(new PausedMenuDelegate(menuView)), "paused menu delegate");
+    ok = ok && check(logger, menuView.selected == ColdLogic.MENU_RESUME, "touch does not move the menu selection");
+    var view = new DiscardConfirmView();
+    ok = ok && check(logger, touchConsumed(new DiscardConfirmDelegate(view)), "discard confirm delegate");
     ok = ok && check(logger, app.target == targetBefore, "target unchanged by touch");
     ok = ok && check(logger, app.state() == stateBefore, "state unchanged by touch");
-    ok = ok && check(logger, view.selected == 0, "confirm selection unchanged");
+    ok = ok && check(logger, view.selected == ColdLogic.CONFIRM_NO, "confirm selection unchanged");
     return ok;
 }
 
@@ -49,15 +51,26 @@ function testOnKeyDispatch(logger as Test.Logger) as Boolean {
     // A hold arriving as KEY_MENU toggles nothing on the base delegate and is consumed; Summary,
     // Shower and Confirm ignore it.
     var menu = new WatchUi.KeyEvent(WatchUi.KEY_MENU, WatchUi.PRESS_TYPE_ACTION);
-    var menuOk = new ShowerDelegate().onKey(menu) && new SummaryDelegate().onKey(menu);
-    ok = ok && check(logger, menuOk, "hold UP is a consumed no-op in Shower and Summary");
+    var menuOk = new ShowerDelegate().onKey(menu) && new SavedDelegate().onKey(menu);
+    ok = ok && check(logger, menuOk, "hold UP is a consumed no-op in Shower and Saved");
     ok = ok && check(logger, app.state() == app.STATE_IDLE && app.target == 120, "and changes nothing");
     var light = new WatchUi.KeyEvent(WatchUi.KEY_LIGHT, WatchUi.PRESS_TYPE_ACTION);
     ok = ok && check(logger, !home.onKey(light), "unhandled keys go to the firmware");
-    var view = new ConfirmView(false);
-    var confirm = new ConfirmDelegate(view);
-    ok = ok && check(logger, confirm.onKey(up) && view.selected == 1, "confirm moves on KEY_UP");
-    ok = ok && check(logger, confirm.onKey(down) && view.selected == 0, "and back on KEY_DOWN");
+    var view = new DiscardConfirmView();
+    var confirm = new DiscardConfirmDelegate(view);
+    ok = ok && check(logger, view.selected == ColdLogic.CONFIRM_NO, "discard confirm defaults to No");
+    ok = ok && check(logger, confirm.onKey(up) && view.selected == ColdLogic.CONFIRM_YES, "confirm moves on KEY_UP");
+    ok = ok && check(logger, confirm.onKey(down) && view.selected == ColdLogic.CONFIRM_NO, "and back on KEY_DOWN");
+    var menuView = new PausedMenuView();
+    var menu2 = new PausedMenuDelegate(menuView);
+    ok = ok && check(logger, menuView.selected == ColdLogic.MENU_RESUME, "paused menu defaults to Resume");
+    ok = ok && check(logger, menu2.onKey(down) && menuView.selected == ColdLogic.MENU_SAVE, "DOWN selects Save");
+    ok = ok && check(logger, menu2.onKey(down) && menuView.selected == ColdLogic.MENU_DISCARD, "DOWN selects Discard");
+    ok = ok && check(logger, menu2.onKey(down) && menuView.selected == ColdLogic.MENU_RESUME, "DOWN wraps to Resume");
+    ok = ok && check(logger, menu2.onKey(up) && menuView.selected == ColdLogic.MENU_DISCARD, "UP wraps to Discard");
+    var back = new WatchUi.KeyEvent(WatchUi.KEY_ESC, WatchUi.PRESS_TYPE_ACTION);
+    ok = ok && check(logger, menu2.onKey(back), "BACK on the paused menu is consumed (it resumes, never ends)");
+    ok = ok && check(logger, app.state() == app.STATE_IDLE, "BACK in the menu changed no session state");
     var base = new KeyDelegate();
     var enter = new WatchUi.KeyEvent(WatchUi.KEY_ENTER, WatchUi.PRESS_TYPE_ACTION);
     var esc = new WatchUi.KeyEvent(WatchUi.KEY_ESC, WatchUi.PRESS_TYPE_ACTION);

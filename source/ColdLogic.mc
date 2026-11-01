@@ -208,6 +208,21 @@ module ColdLogic {
         return activeMs(accMs, runStartMs, nowMs, running) / 1000;
     }
 
+    // --- Paused menu (Resume / Save / Discard) -------------------------------------------------------
+
+    const MENU_RESUME = 0;
+    const MENU_SAVE = 1;
+    const MENU_DISCARD = 2;
+    const MENU_COUNT = 3;
+    const CONFIRM_NO = 0;
+    const CONFIRM_YES = 1;
+
+    // Moves the selection by delta (+1 DOWN, -1 UP) and wraps around.
+    function menuMove(selected as Number, delta as Number, count as Number) as Number {
+        var n = (selected + delta) % count;
+        return n < 0 ? n + count : n;
+    }
+
     // --- Shower screen text ---------------------------------------------------------------------
 
     // Before the target the big number counts down; from the target on it shows the total time.

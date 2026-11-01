@@ -11,17 +11,17 @@ module Navigator {
         WatchUi.switchToView(new ShowerView(), new ShowerDelegate(), WatchUi.SLIDE_UP);
     }
 
-    function paused() as Void {
-        WatchUi.switchToView(new PausedView(), new PausedDelegate(), WatchUi.SLIDE_IMMEDIATE);
+    function pausedMenu() as Void {
+        var view = new PausedMenuView();
+        WatchUi.switchToView(view, new PausedMenuDelegate(view), WatchUi.SLIDE_IMMEDIATE);
     }
 
-    function summary() as Void {
-        WatchUi.switchToView(new SummaryView(), new SummaryDelegate(), WatchUi.SLIDE_UP);
+    function confirmDiscard() as Void {
+        var view = new DiscardConfirmView();
+        WatchUi.switchToView(view, new DiscardConfirmDelegate(view), WatchUi.SLIDE_IMMEDIATE);
     }
 
-    // Key-only choice view; shortShower lists Discard first and "Save anyway" second.
-    function confirm(shortShower as Boolean) as Void {
-        var view = new ConfirmView(shortShower);
-        WatchUi.pushView(view, new ConfirmDelegate(view), WatchUi.SLIDE_UP);
+    function saved() as Void {
+        WatchUi.switchToView(new SavedView(), new SavedDelegate(), WatchUi.SLIDE_UP);
     }
 }

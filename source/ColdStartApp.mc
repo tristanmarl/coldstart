@@ -201,14 +201,6 @@ class ColdStartApp extends Application.AppBase {
         return true;
     }
 
-    // BACK on the Paused screen: finish and review.
-    public function finishShower() as Void {
-        if (_state != STATE_PAUSED) {
-            return;
-        }
-        _state = STATE_REVIEW;
-    }
-
     // Short single vibration confirming a pause or resume (never inside the 1 s tick).
     private function feedback() as Void {
         try {
@@ -219,9 +211,9 @@ class ColdStartApp extends Application.AppBase {
         }
     }
 
-    // Saves the FIT session and updates the stats. Returns false (staying in review) on failure.
+    // Saves the FIT session (from the Paused menu, or when the app stops) and updates the stats. Returns false (state unchanged) on failure.
     public function saveShower() as Boolean {
-        if (_state != STATE_REVIEW) {
+        if (_state != STATE_REVIEW && _state != STATE_PAUSED) {
             return false;
         }
         if (!_recorder.save()) {
@@ -231,12 +223,12 @@ class ColdStartApp extends Application.AppBase {
         ColdStore.saveStats(stats);
         ColdStore.clearOpen();
         _state = STATE_IDLE;
-        notice = "Saved";
+        notice = null;
         return true;
     }
 
     public function discardShower() as Boolean {
-        if (_state != STATE_REVIEW) {
+        if (_state != STATE_REVIEW && _state != STATE_PAUSED) {
             return false;
         }
         if (!_recorder.discard()) {

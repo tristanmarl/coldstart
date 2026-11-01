@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+- **Simpler way to finish.** START pauses and opens a Paused menu: Resume (preselected), Save, Discard. BACK resumes, so nothing ends by accident. Save stores the activity immediately and shows a "Saved" screen with the duration, target result and MIN / AVG / MAX heart rate; any key goes Home. Discard asks "Discard session?" with No preselected.
+- The old summary with its save/discard keys and the "too short" prompt are gone. Short sessions can be saved from the menu; a session cut off by the app stopping is still saved (or discarded under 10 s).
+- The 800 ms START guard covers the press that opened the menu, so a double press cannot resume or save by accident.
+
 ## 0.2.1
 - **START pauses instead of ending.** An accidental press no longer ends the session. START pauses (time freezes, the Garmin activity timer stops, no vibrations); on the Paused screen START resumes and BACK finishes to the summary. Paused time is not counted in the duration, and the 30 s pulses and the target alert continue from the active time (an already reached target does not fire again). A short vibration confirms pause and resume.
 - **Readable heart rate:** a large white number with a small heart icon replaces the "HR 71" text ("--" when there is none).

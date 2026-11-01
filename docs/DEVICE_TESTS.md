@@ -23,6 +23,15 @@ Simulator checks are not hardware acceptance; marks are upgraded only from recor
 - [ ] **PENDING** (0.1.3) Target alert: 1 s full-strength vibration, repeat 2 s later with a tone on watches with a beeper (tone moved off the first vibration in 0.1.3), green "Target!" screen for 5 s; 30 s pulses (300 ms, full strength) are felt in the shower; also with the target off the 30 s grid (e.g. 2:15). Check with Do Not Disturb on and off (DND can suppress app vibrations).
 - [ ] **PENDING** (0.1.3) Summary heart-rate columns (MIN / AVG / MAX, "HR bpm") are readable and clear of the START/BACK markers on the FR965; simulator screenshots on fr965 and fr255s are in `docs/screenshots/`.
 
+## 0.2.2 (Paused menu: Resume / Save / Discard)
+
+- [x] Unit tests: menu selection wrap, defaults (Resume, No), BACK consumed without ending anything, touch ignored by the new delegates. Layout screenshots of the Paused menu (each item selected), the discard confirmation and the Saved screen on fr965 and fr255s are in `docs/screenshots/` (harness builds with fixed values).
+- [ ] **NOT DONE** Click-through in the simulator: the front application was Firefox, not the simulator, and raising the simulator did not work, so no clicks were injected.
+- [ ] **PENDING** (FR965) START pauses and the Paused menu opens with Resume selected; a double press of START does not resume or save; UP/DOWN wrap; BACK resumes.
+- [ ] **PENDING** (FR965) Save stores the activity at once (also a session under 10 s) and the Saved screen shows duration, target result and MIN/AVG/MAX HR; START and BACK both go Home; the activity timer and Garmin Connect show the active (unpaused) time.
+- [ ] **PENDING** (FR965) Discard shows "Discard session?" with No preselected; BACK/No returns to the menu, Yes returns Home with "Discarded" and nothing is stored.
+- [ ] **PENDING** Touch ignored on the Paused menu, discard confirmation and Saved screens; the app stopping while paused or in the menu saves the session.
+
 ## 0.2.1 (pause, readable HR, target line)
 
 - [x] Simulator (fr965, harness timer driving the app, 2026-10-31): start, pause at 3 s, resume, pause at 7 s active, finish: the summary showed 0:07 after 13 s of wall time (events logged P3 R3 P7 F7), so paused time is excluded. Screenshots of Shower before and after the target and of Paused on fr965 and fr255s are in `docs/screenshots/`.

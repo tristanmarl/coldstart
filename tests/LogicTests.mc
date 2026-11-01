@@ -339,3 +339,15 @@ function testBreathCue(logger as Test.Logger) as Boolean {
     ok = ok && check(logger, ColdLogic.breathCue(-1) == null, "nothing for negative time");
     return ok;
 }
+
+(:test)
+function testMenuSelection(logger as Test.Logger) as Boolean {
+    var ok = check(logger, ColdLogic.MENU_RESUME == 0, "Resume is the first item and the default");
+    ok = ok && check(logger, ColdLogic.menuMove(0, 1, 3) == 1 && ColdLogic.menuMove(1, 1, 3) == 2, "DOWN moves down");
+    ok = ok && check(logger, ColdLogic.menuMove(2, 1, 3) == 0, "DOWN wraps from the last item");
+    ok = ok && check(logger, ColdLogic.menuMove(0, -1, 3) == 2, "UP wraps from the first item");
+    ok = ok && check(logger, ColdLogic.menuMove(2, -1, 3) == 1, "UP moves up");
+    ok = ok && check(logger, ColdLogic.menuMove(0, 1, 2) == 1 && ColdLogic.menuMove(1, 1, 2) == 0, "two-item confirm toggles");
+    ok = ok && check(logger, ColdLogic.CONFIRM_NO == 0, "No is the default of the discard confirmation");
+    return ok;
+}
