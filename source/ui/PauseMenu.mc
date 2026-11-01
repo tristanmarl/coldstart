@@ -163,17 +163,38 @@ class SavedView extends WatchUi.View {
         var cols = ColdLogic.hrColumns(app.hrMin(), app.hrAverage(), app.hrMax());
         if (cols != null) {
             // Three columns inside the safe area: numbers at 70 %, labels at 78 %, unit at 86 %.
+            // Columns are spaced by the widest value plus a gap, so three-digit values never run
+            // together; a smaller font is used when that row would not fit inside the round screen.
             var w = dc.getWidth();
-            var xs = [w * 32 / 100, w / 2, w * 68 / 100] as Array<Number>;
+            var y = h * 70 / 100;
             var labels = ["MIN", "AVG", "MAX"] as Array<String>;
             var values = cols as Array<String>;
+            var font = Draw.small(dc);
+            var spacing = columnSpacing(dc, values, font);
+            if (spacing * 2 + spacing > Draw.rowWidth(dc, y, dc.getFontHeight(font) / 3, w / 2)) {
+                font = Draw.tiny(dc);
+                spacing = columnSpacing(dc, values, font);
+            }
+            var xs = [w / 2 - spacing, w / 2, w / 2 + spacing] as Array<Number>;
             for (var i = 0; i < 3; i++) {
-                Draw.textAt(dc, values[i], xs[i], h * 70 / 100, Draw.small(dc), Graphics.COLOR_WHITE);
+                Draw.textAt(dc, values[i], xs[i], y, font, Graphics.COLOR_WHITE);
                 Draw.textAt(dc, labels[i], xs[i], h * 78 / 100, Graphics.FONT_XTINY, Draw.DIM);
             }
             Draw.text(dc, "HR bpm", h * 86 / 100, Graphics.FONT_XTINY, Draw.DIM);
         }
         Icons.startMarker(dc, "check");
+    }
+
+    // Distance between column centres: the widest value (or label) plus a gap of 6 % of the width.
+    private function columnSpacing(dc as Dc, values as Array<String>, font as Graphics.FontType) as Number {
+        var widest = dc.getTextWidthInPixels("MAX", Graphics.FONT_XTINY);
+        for (var i = 0; i < values.size(); i++) {
+            var tw = dc.getTextWidthInPixels(values[i], font);
+            if (tw > widest) {
+                widest = tw;
+            }
+        }
+        return widest + dc.getWidth() * 6 / 100;
     }
 }
 
