@@ -67,4 +67,4 @@ SDK 9.2.0 at `~/Library/Application Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-
 
 ## Docs to write
 
-`README.md` (what it is, install by sideload, usage, limitations), `CLAUDE.md` + `AGENTS.md` (commands, architecture, rules, key handling), `docs/DEVICE_TESTS.md` (simulator results recorded; physical-watch checks listed as pending — a simulator result is not a device result), `LICENSE` (MIT, Tristan Marl, like NextSet), `.gitignore` (`bin/`, keys, `.DS_Store`).
+`README.md` (what it is, install by sideload, usage, limitations), `CLAUDE.md` + `AGENTS.md` (commands, architecture, rules, key handling), `docs/DEVICE_TESTS.md` (simulator results recorded; physical-watch checks listed as pending — a simulator result is not a device result), `LICENSE` (AGPL-3.0, Tristan Marl, like NextSet), `.gitignore` (`bin/`, keys, `.DS_Store`).

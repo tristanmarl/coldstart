@@ -39,4 +39,4 @@ Build a `.prg` (see CLAUDE.md) or take one from a release, connect the watch ove
 
 ## License
 
-MIT, see `LICENSE`.
+[GNU AGPL v3.0](LICENSE) © 2026 Tristan Marl
