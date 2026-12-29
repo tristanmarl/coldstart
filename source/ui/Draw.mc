@@ -60,6 +60,26 @@ module Draw {
         text(dc, str, dc.getHeight() / 2, bigFont(dc, str), color);
     }
 
+    // Progress of the running week: one dot per day of the goal, filled for each day with a session
+    // (days beyond the goal add filled dots), green once the goal is reached.
+    function weekDots(dc as Graphics.Dc, y as Number, days as Number, goal as Number) as Void {
+        var r = dc.getHeight() / 60;
+        var color = days >= goal ? DONE : COLD;
+        var step = r * 7 / 2;
+        var count = days > goal ? days : goal;
+        var x = dc.getWidth() / 2 - step * (count - 1) / 2;
+        dc.setPenWidth(r / 3 + 1);
+        for (var i = 0; i < count; i++) {
+            dc.setColor(i < days ? color : DIM, Graphics.COLOR_TRANSPARENT);
+            if (i < days) {
+                dc.fillCircle(x + step * i, y, r);
+            } else {
+                dc.drawCircle(x + step * i, y, r);
+            }
+        }
+        dc.setPenWidth(1);
+    }
+
     // Filled heart from two circles and a triangle; r is the circle radius.
     function heart(dc as Graphics.Dc, cx as Number, cy as Number, r as Number, color as Number) as Void {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);

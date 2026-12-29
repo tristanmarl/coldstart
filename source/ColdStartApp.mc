@@ -23,7 +23,7 @@ class ColdStartApp extends Application.AppBase {
     private var _runStartMs as Number = 0;
     private var _activeMs as Number = 0;
     private var _dayIndex as Number = 0;
-    private var _lastStartPressAt as Number = -10000;
+    private var _lastStartPressAt as Number? = null;
     private var _tickCount as Number = 0;
     private var _sinceLight as Number = 0;
     private var _alertRepeatAt as Number = 0;
@@ -31,11 +31,11 @@ class ColdStartApp extends Application.AppBase {
 
     public var target as Number = ColdLogic.TARGET_DEFAULT;
     public var sessionType as Number = ColdLogic.TYPE_SHOWER;
+    public var weeklyGoal as Number = ColdLogic.GOAL_DEFAULT;
     public var stats as Dictionary = ColdLogic.emptyStats();
     public var elapsed as Number = 0;
-    public var lastVibe as Number = 0;
     public var hrNow as Number = 0;
-    // One-shot message on Home (e.g. "Saved").
+    // One-shot message on Home or the Paused menu (e.g. "Discarded", "Can't save").
     public var notice as String? = null;
 
     public function initialize() {
@@ -48,7 +48,8 @@ class ColdStartApp extends Application.AppBase {
         AppBase.onStart(state);
         target = ColdStore.loadTarget();
         sessionType = ColdStore.loadType();
-        stats = ColdStore.loadStats();
+        weeklyGoal = ColdStore.loadGoal();
+        stats = ColdStore.loadStats(weeklyGoal);
         recoverOpenShower();
     }
 
@@ -79,7 +80,7 @@ class ColdStartApp extends Application.AppBase {
         ColdStore.clearOpen();
         if (credit != null) {
             stats = ColdLogic.recordShower(stats, (credit as Array<Number>)[0],
-                (credit as Array<Number>)[1]);
+                (credit as Array<Number>)[1], weeklyGoal);
             ColdStore.saveStats(stats);
             notice = "Recovered " + ColdLogic.formatClock((credit as Array<Number>)[1]);
         }
@@ -97,7 +98,7 @@ class ColdStartApp extends Application.AppBase {
     // Both START actions (begin / stop) go through this guard: a second press within 800 ms is ignored.
     public function acceptStart() as Boolean {
         var now = System.getTimer();
-        if (now - _lastStartPressAt < 800) {
+        if (ColdLogic.isWithin(_lastStartPressAt, now, ColdLogic.START_GUARD_MS)) {
             return false;
         }
         _lastStartPressAt = now;
@@ -123,13 +124,20 @@ class ColdStartApp extends Application.AppBase {
         notice = null;
     }
 
-    // Hold UP on Home: the type is fixed for a session once it has started.
+    // Settings screen: the type is fixed for a session once it has started.
     public function toggleType() as Void {
         if (_state != STATE_IDLE) {
             return;
         }
         sessionType = ColdLogic.toggleType(sessionType);
         ColdStore.saveType(sessionType);
+        notice = null;
+    }
+
+    // Settings screen: 1 to 7 days, wrapping.
+    public function nextGoal() as Void {
+        weeklyGoal = ColdLogic.nextGoal(weeklyGoal);
+        ColdStore.saveGoal(weeklyGoal);
         notice = null;
     }
 
@@ -148,7 +156,6 @@ class ColdStartApp extends Application.AppBase {
         _activeMs = 0;
         _dayIndex = ColdLogic.dayIndex(_startedAt, ColdStore.localOffset(now));
         elapsed = 0;
-        lastVibe = 0;
         hrNow = 0;
         _hr = new HrTracker();
         _tickCount = 0;
@@ -177,6 +184,7 @@ class ColdStartApp extends Application.AppBase {
         _activeMs = ColdLogic.activeMs(_activeMs, _runStartMs, System.getTimer(), true);
         elapsed = _activeMs / 1000;
         _alertRepeatAt = 0;
+        notice = null;
         _recorder.stop();
         _state = STATE_PAUSED;
         feedback();
@@ -192,6 +200,7 @@ class ColdStartApp extends Application.AppBase {
             notice = "Can't resume";
             return false;
         }
+        notice = null;
         _runStartMs = System.getTimer();
         _state = STATE_RUNNING;
         _timer.start(method(:onTick), 1000, true);
@@ -217,9 +226,10 @@ class ColdStartApp extends Application.AppBase {
             return false;
         }
         if (!_recorder.save()) {
+            notice = "Can't save";
             return false;
         }
-        stats = ColdLogic.recordShower(stats, _dayIndex, elapsed);
+        stats = ColdLogic.recordShower(stats, _dayIndex, elapsed, weeklyGoal);
         ColdStore.saveStats(stats);
         ColdStore.clearOpen();
         _state = STATE_IDLE;
@@ -232,6 +242,7 @@ class ColdStartApp extends Application.AppBase {
             return false;
         }
         if (!_recorder.discard()) {
+            notice = "Can't discard";
             return false;
         }
         ColdStore.clearOpen();

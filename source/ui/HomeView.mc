@@ -14,18 +14,20 @@ class HomeView extends WatchUi.View {
         var stats = app.stats;
         var today = ColdStore.today();
 
-        Draw.text(dc, ColdLogic.typeName(app.sessionType), h * 17 / 100, Draw.tiny(dc), Draw.COLD);
-        Draw.text(dc, "Streak " + ColdLogic.currentStreak(stats, today).toString() + " d",
-            h * 28 / 100, Draw.small(dc), Graphics.COLOR_WHITE);
+        Draw.text(dc, ColdLogic.typeName(app.sessionType), h * 13 / 100, Draw.tiny(dc), Draw.COLD);
+        Draw.text(dc, "Streak " + ColdLogic.currentStreak(stats, today, app.weeklyGoal).toString() + " d",
+            h * 22 / 100, Draw.small(dc), Graphics.COLOR_WHITE);
+        Draw.weekDots(dc, h * 31 / 100, ColdLogic.daysThisWeek(stats, today), app.weeklyGoal);
         Draw.big(dc, ColdLogic.formatClock(app.target), Draw.COLD);
         var lastSec = stats["lastSec"] as Number;
         Draw.text(dc, lastSec > 0 ? "Last " + ColdLogic.formatClock(lastSec) : "No sessions yet",
-            h * 70 / 100, Draw.small(dc), lastSec > 0 ? Graphics.COLOR_WHITE : Draw.DIM);
+            h * 70 / 100, lastSec > 0 ? Draw.small(dc) : Draw.tiny(dc),
+            lastSec > 0 ? Graphics.COLOR_WHITE : Draw.DIM);
         var notice = app.notice;
         if (notice != null) {
             Draw.text(dc, notice as String, h * 80 / 100, Draw.tiny(dc), Draw.OVER);
         } else {
-            Draw.text(dc, "Hold UP to switch", h * 80 / 100, Graphics.FONT_XTINY, Draw.DIM);
+            Draw.text(dc, "Hold UP: settings", h * 80 / 100, Graphics.FONT_XTINY, Draw.DIM);
         }
         Icons.browseMarkers(dc);
         Icons.startMarker(dc, "play");
@@ -49,10 +51,9 @@ class HomeDelegate extends KeyDelegate {
         return true;
     }
 
-    // Hold UP toggles Cold Shower / Cold Plunge (see KeyDelegate for how a hold arrives).
+    // Hold UP opens the settings (see KeyDelegate for how a hold arrives).
     public function onMenuKey() as Boolean {
-        getApp().toggleType();
-        WatchUi.requestUpdate();
+        Navigator.settings();
         return true;
     }
 

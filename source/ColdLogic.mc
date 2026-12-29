@@ -12,9 +12,17 @@ module ColdLogic {
     const HR_MIN = 30;
     const HR_MAX = 250;
 
+    const GOAL_MIN = 1;
+    const GOAL_MAX = 7;
+    const GOAL_DEFAULT = 3;
+    const SETTING_TYPE = 0;
+    const SETTING_GOAL = 1;
+    const SETTING_COUNT = 2;
     const TYPE_SHOWER = 0;
     const TYPE_PLUNGE = 1;
     const LONG_PRESS_MS = 700;
+    const START_GUARD_MS = 800;
+    const HOLD_RELEASE_MS = 1500;
 
     const VIBE_NONE = 0;
     const VIBE_PULSE = 1;
@@ -60,16 +68,6 @@ module ColdLogic {
     function formatClock(sec as Number) as String {
         var s = sec < 0 ? 0 : sec;
         return (s / 60).toString() + ":" + (s % 60).format("%02d");
-    }
-
-    function isOvertime(elapsed as Number, target as Number) as Boolean {
-        return elapsed > target;
-    }
-
-    // Counts down to the target, then "+m:ss" overtime.
-    function countdownText(elapsed as Number, target as Number) as String {
-        var left = target - elapsed;
-        return left >= 0 ? formatClock(left) : "+" + formatClock(-left);
     }
 
     // 0.0 .. 1.0 progress toward the target.
@@ -185,10 +183,21 @@ module ColdLogic {
         return type == TYPE_PLUNGE ? "Cold Plunge" : "Cold Shower";
     }
 
-    // A press of at least LONG_PRESS_MS (System.getTimer() ms) counts as a hold; downAt < 0 means
-    // the press start was not seen.
-    function isLongPress(downAt as Number, nowMs as Number) as Boolean {
-        return downAt >= 0 && nowMs - downAt >= LONG_PRESS_MS;
+    // System.getTimer() rolls over to negative values about 25 days after a reboot, so a reading is
+    // never compared with a fixed number: "not seen yet" is null, and only differences are used.
+
+    // A press of at least LONG_PRESS_MS counts as a hold; downAt null = press start not seen.
+    function isLongPress(downAt as Number?, nowMs as Number) as Boolean {
+        return downAt != null && nowMs - downAt >= LONG_PRESS_MS;
+    }
+
+    // True when `sinceMs` was less than windowMs ago (null = never).
+    function isWithin(sinceMs as Number?, nowMs as Number, windowMs as Number) as Boolean {
+        if (sinceMs == null) {
+            return false;
+        }
+        var delta = nowMs - sinceMs;
+        return delta >= 0 && delta < windowMs;
     }
 
     // --- Active time (pause/resume) ----------------------------------------------------------------
@@ -234,14 +243,7 @@ module ColdLogic {
         return targetReached(elapsed, target) ? formatClock(elapsed) : formatClock(target - elapsed);
     }
 
-    // --- Elapsed time and crash recovery ----------------------------------------------------------
-
-    // Whole seconds between two System.getTimer() readings (ms, monotonic, wraps like int32);
-    // never negative.
-    function elapsedSec(startMs as Number, nowMs as Number) as Number {
-        var delta = nowMs - startMs;
-        return delta < 0 ? 0 : delta / 1000;
-    }
+    // --- Crash recovery ----------------------------------------------------------
 
     // The checkpoint is written 15 s after each vibration second, so a vibrating tick never writes.
     function checkpointDue(sec as Number) as Boolean {
@@ -271,56 +273,148 @@ module ColdLogic {
     }
 
     // --- Streak ---------------------------------------------------------------------------------
-    // Stats dictionary: last (local day index of the last saved shower, or -1), streak and
-    // lastSec (duration of the last saved shower, 0 before the first).
+    // The streak counts the days with a session. It survives days off as long as every finished week
+    // (Monday to Sunday, local time) had sessions on enough different days: the weekly goal.
+    // Stats dictionary: last (local day index of the last saved session, or -1), streak, lastSec
+    // (duration of the last saved session, 0 before the first), days (different days with a session
+    // in the week of `last`), need (days that week needs) and run (days in a row up to `last`).
+    // 0.2.2 and older stored only the first three; upgradeStats adds the others, and those versions
+    // can still read the result.
+    //
+    // The streak is never lower than the one 0.2.2 would show, which counted days in a row: when a
+    // week misses the goal, the run goes on as the new streak. The week a streak starts in needs no
+    // more days than were left in it. `need` only goes down within a week, so lowering the goal helps
+    // at once and raising it counts from the next week.
+
+    function clampGoal(value as Object?) as Number {
+        if (!(value instanceof Number)) {
+            return GOAL_DEFAULT;
+        }
+        var goal = value as Number;
+        return goal < GOAL_MIN ? GOAL_MIN : (goal > GOAL_MAX ? GOAL_MAX : goal);
+    }
+
+    function nextGoal(goal as Number) as Number {
+        return goal >= GOAL_MAX ? GOAL_MIN : goal + 1;
+    }
+
+    function goalText(goal as Number) as String {
+        return goal == 1 ? "1 day" : goal.toString() + " days";
+    }
+
+    function lower(a as Number, b as Number) as Number {
+        return a < b ? a : b;
+    }
+
+    // Weeks since the Monday before 1970-01-01 (a Thursday).
+    function weekIndex(day as Number) as Number {
+        return floorDiv(day + 3, 7);
+    }
+
+    // Days from `day` to Sunday, both included (Monday 7, Sunday 1).
+    function daysLeftInWeek(day as Number) as Number {
+        return weekIndex(day) * 7 + 4 - day;
+    }
 
     function emptyStats() as Dictionary {
-        return {"last" => -1, "streak" => 0, "lastSec" => 0};
+        return {"last" => -1, "streak" => 0, "lastSec" => 0, "days" => 0, "need" => GOAL_DEFAULT,
+            "run" => 0};
     }
 
-    // Returns a new stats dictionary with one saved shower on `day` added.
-    function recordShower(stats as Dictionary, day as Number, sec as Number) as Dictionary {
+    function weekMet(stats as Dictionary, goal as Number) as Boolean {
+        return (stats["days"] as Number) >= lower(goal, stats["need"] as Number);
+    }
+
+    // Returns a new stats dictionary with one saved session on `day` added. A second session on the
+    // same day, or a day before the last one (clock moved back), only updates the duration. If `last`
+    // is more than a week ahead, the clock was wrong back then: counting goes on from `day` with the
+    // streak kept, otherwise nothing would count until that future day.
+    function recordShower(stats as Dictionary, day as Number, sec as Number, goal as Number) as Dictionary {
         var last = stats["last"] as Number;
         var streak = stats["streak"] as Number;
-        var newLast = last;
-        var newStreak = streak;
-        if (last < 0) {
-            newStreak = 1;
-            newLast = day;
-        } else if (day == last + 1) {
-            newStreak = streak + 1;
-            newLast = day;
-        } else if (day > last + 1) {
-            newStreak = 1;
-            newLast = day;
-        } else if (newStreak < 1) {
-            newStreak = 1;
+        var days = stats["days"] as Number;
+        var need = lower(goal, stats["need"] as Number);
+        var run = stats["run"] as Number;
+        var gap = weekIndex(day) - weekIndex(last);
+        if (last < 0 || day > last || last - day > 7) {
+            run = (last >= 0 && day == last + 1) ? run + 1 : 1;
         }
-        return {"last" => newLast, "streak" => newStreak, "lastSec" => sec};
+        if (last < 0 || gap > 1 || (gap == 1 && !weekMet(stats, goal))) {
+            streak = run;
+            days = 1;
+            need = lower(goal, daysLeftInWeek(day));
+            last = day;
+        } else if (gap == 1 || last - day > 7) {
+            streak++;
+            days = 1;
+            need = goal;
+            last = day;
+        } else if (day > last) {
+            streak++;
+            days++;
+            last = day;
+        }
+        return {"last" => last, "streak" => streak, "lastSec" => sec, "days" => days, "need" => need,
+            "run" => run};
     }
 
-    // Streak shown today: a run through yesterday still counts, older than that is broken.
-    function currentStreak(stats as Dictionary, today as Number) as Number {
+    // Streak shown today: a running week never ends it, a finished week below the goal does (unless
+    // the last days were in a row up to yesterday).
+    function currentStreak(stats as Dictionary, today as Number, goal as Number) as Number {
         var last = stats["last"] as Number;
         if (last < 0) {
             return 0;
         }
-        return (today - last <= 1) ? stats["streak"] as Number : 0;
+        var gap = weekIndex(today) - weekIndex(last);
+        if (gap <= 0 || (gap == 1 && weekMet(stats, goal))) {
+            return stats["streak"] as Number;
+        }
+        return today - last == 1 ? stats["run"] as Number : 0;
     }
 
-    // Accepts a stored value only if it has the expected shape.
+    // Different days with a session in the week of `today`.
+    function daysThisWeek(stats as Dictionary, today as Number) as Number {
+        var last = stats["last"] as Number;
+        return (last < 0 || weekIndex(today) > weekIndex(last)) ? 0 : stats["days"] as Number;
+    }
+
+    // Accepts a stored value only if it has the expected shape (of this or an older version).
     function validStats(value as Object?) as Boolean {
+        return hasNumbers(value, ["last", "streak", "lastSec"] as Array<String>);
+    }
+
+    function isUpgraded(value as Object?) as Boolean {
+        return hasNumbers(value, ["days", "need", "run"] as Array<String>);
+    }
+
+    function hasNumbers(value as Object?, keys as Array<String>) as Boolean {
         if (!(value instanceof Dictionary)) {
             return false;
         }
         var d = value as Dictionary;
-        var keys = ["last", "streak", "lastSec"];
         for (var i = 0; i < keys.size(); i++) {
             if (!(d[keys[i]] instanceof Number)) {
                 return false;
             }
         }
         return true;
+    }
+
+    // Stats of 0.2.2 and older: the streak number is kept as it is. Its days were consecutive, so the
+    // days of the last week follow from it.
+    function upgradeStats(old as Dictionary, goal as Number) as Dictionary {
+        var last = old["last"] as Number;
+        if (last < 0) {
+            return emptyStats();
+        }
+        var streak = old["streak"] as Number;
+        if (streak < 1) {
+            streak = 1;
+        }
+        var sinceMonday = 8 - daysLeftInWeek(last);
+        var need = streak <= sinceMonday ? lower(goal, daysLeftInWeek(last - streak + 1)) : goal;
+        return {"last" => last, "streak" => streak, "lastSec" => old["lastSec"] as Number,
+            "days" => lower(streak, sinceMonday), "need" => need, "run" => streak};
     }
 }
 

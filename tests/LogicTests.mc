@@ -32,13 +32,6 @@ function testCountdownFormatting(logger as Test.Logger) as Boolean {
     var ok = check(logger, ColdLogic.formatClock(0).equals("0:00"), "zero");
     ok = ok && check(logger, ColdLogic.formatClock(125).equals("2:05"), "125 s");
     ok = ok && check(logger, ColdLogic.formatClock(900).equals("15:00"), "15 min");
-    ok = ok && check(logger, ColdLogic.countdownText(0, 120).equals("2:00"), "start");
-    ok = ok && check(logger, ColdLogic.countdownText(119, 120).equals("0:01"), "last second");
-    ok = ok && check(logger, ColdLogic.countdownText(120, 120).equals("0:00"), "at target");
-    ok = ok && check(logger, ColdLogic.countdownText(132, 120).equals("+0:12"), "overtime");
-    ok = ok && check(logger, ColdLogic.countdownText(190, 120).equals("+1:10"), "overtime minute");
-    ok = ok && check(logger, !ColdLogic.isOvertime(120, 120), "not overtime at target");
-    ok = ok && check(logger, ColdLogic.isOvertime(121, 120), "overtime after target");
     ok = ok && check(logger, ColdLogic.progress(60, 120) == 0.5, "half progress");
     ok = ok && check(logger, ColdLogic.progress(500, 120) == 1.0, "progress clamps");
     return ok;
@@ -80,34 +73,171 @@ function testCalendar(logger as Test.Logger) as Boolean {
     return ok;
 }
 
+// Records one session of 90 s on each day offset from Monday 2026-01-05.
+function recordDays(stats as Dictionary, offsets as Array<Number>, goal as Number) as Dictionary {
+    for (var i = 0; i < offsets.size(); i++) {
+        stats = ColdLogic.recordShower(stats, D_MON + offsets[i], 90, goal);
+    }
+    return stats;
+}
+
+function streakOn(stats as Dictionary, offset as Number, goal as Number) as Number {
+    return ColdLogic.currentStreak(stats, D_MON + offset, goal);
+}
+
 (:test)
-function testStreak(logger as Test.Logger) as Boolean {
+function testWeekIndex(logger as Test.Logger) as Boolean {
+    var week = ColdLogic.weekIndex(D_MON);
+    var ok = check(logger, ColdLogic.weekIndex(D_MON + 6) == week, "Sunday is in Monday's week");
+    ok = ok && check(logger, ColdLogic.weekIndex(D_MON + 7) == week + 1, "next Monday starts a week");
+    ok = ok && check(logger, ColdLogic.weekIndex(D_MON - 1) == week - 1, "Sunday before is the previous week");
+    ok = ok && check(logger, ColdLogic.daysLeftInWeek(D_MON) == 7, "Monday has 7 days left");
+    ok = ok && check(logger, ColdLogic.daysLeftInWeek(D_MON + 6) == 1, "Sunday has 1 day left");
+    return ok;
+}
+
+(:test)
+function testStreakWithDaysOff(logger as Test.Logger) as Boolean {
     var s = ColdLogic.emptyStats();
-    var ok = check(logger, ColdLogic.currentStreak(s, D_MON) == 0, "empty streak");
-    s = ColdLogic.recordShower(s, D_MON, 90);
-    ok = ok && check(logger, ColdLogic.currentStreak(s, D_MON) == 1, "one day");
-    s = ColdLogic.recordShower(s, D_MON, 90);
-    ok = ok && check(logger, ColdLogic.currentStreak(s, D_MON) == 1, "second shower same day");
-    s = ColdLogic.recordShower(s, D_MON + 1, 90);
-    s = ColdLogic.recordShower(s, D_MON + 2, 90);
-    ok = ok && check(logger, ColdLogic.currentStreak(s, D_MON + 2) == 3, "three consecutive days");
-    ok = ok && check(logger, ColdLogic.currentStreak(s, D_MON + 3) == 3, "today without shower keeps streak");
-    ok = ok && check(logger, ColdLogic.currentStreak(s, D_MON + 4) == 0, "missed a full day breaks it");
-    s = ColdLogic.recordShower(s, D_MON + 5, 90);
-    ok = ok && check(logger, ColdLogic.currentStreak(s, D_MON + 5) == 1, "restart after a gap");
-    ok = ok && check(logger, (s["lastSec"] as Number) == 90, "last duration is stored");
-    s = ColdLogic.recordShower(s, D_MON + 5, 135);
-    ok = ok && check(logger, (s["lastSec"] as Number) == 135, "last duration follows the newest shower");
-    // Out-of-order save (clock moved back) keeps the streak and the last day.
-    var o = ColdLogic.recordShower(ColdLogic.emptyStats(), D_MON + 3, 90);
-    o = ColdLogic.recordShower(o, D_MON + 1, 90);
-    ok = ok && check(logger, (o["last"] as Number) == D_MON + 3 && (o["streak"] as Number) == 1, "out-of-order");
+    var ok = check(logger, streakOn(s, 0, 3) == 0, "empty streak");
+    ok = ok && check(logger, ColdLogic.daysThisWeek(s, D_MON) == 0, "empty week");
+    s = recordDays(s, [0, 0, 2] as Array<Number>, 3);
+    ok = ok && check(logger, ColdLogic.daysThisWeek(s, D_MON + 2) == 2, "two sessions on one day are one day");
+    ok = ok && check(logger, streakOn(s, 5, 3) == 2, "days off keep the streak");
+    s = recordDays(s, [6] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(s, 13, 3) == 3, "goal met: kept through the whole next week");
+    ok = ok && check(logger, ColdLogic.daysThisWeek(s, D_MON + 7) == 0, "new week starts empty");
+    ok = ok && check(logger, streakOn(s, 14, 3) == 0, "a week without a session ends it");
+    s = recordDays(s, [8, 9] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(s, 13, 3) == 5, "goes on in the next week");
+    ok = ok && check(logger, streakOn(s, 14, 3) == 0, "a finished week below the goal ends it");
+    var missed = recordDays(s, [14] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(missed, 14, 3) == 1, "and the next session starts a new one");
+    s = recordDays(s, [12, 14] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(s, 14, 3) == 7, "third day saves the week");
+    // Monday and Sunday only: below the goal, but Sunday-Monday-Tuesday are days in a row.
+    var again = recordDays(ColdLogic.emptyStats(), [0, 6] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(again, 7, 3) == 1, "yesterday still counts after a missed week");
+    ok = ok && check(logger, streakOn(again, 8, 3) == 0, "but not the day after");
+    again = recordDays(again, [7, 8] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(again, 8, 3) == 3, "the days in a row become the new streak");
+    return ok;
+}
+
+(:test)
+function testStreakFirstWeek(logger as Test.Logger) as Boolean {
+    var sunday = recordDays(ColdLogic.emptyStats(), [6] as Array<Number>, 3);
+    var ok = check(logger, streakOn(sunday, 7, 3) == 1, "started on Sunday: one day is enough");
+    var friday = recordDays(ColdLogic.emptyStats(), [4] as Array<Number>, 5);
+    ok = ok && check(logger, streakOn(friday, 7, 5) == 0, "started on Friday: three days needed at goal 5");
+    friday = recordDays(friday, [5, 6] as Array<Number>, 5);
+    ok = ok && check(logger, streakOn(friday, 7, 5) == 3, "and three are enough");
+    friday = recordDays(friday, [7, 8, 9] as Array<Number>, 5);
+    ok = ok && check(logger, streakOn(friday, 14, 5) == 0, "the second week needs the full goal");
+    return ok;
+}
+
+// Showering every day must keep the streak at every goal and starting weekday, as in 0.2.2.
+(:test)
+function testDailyStreakNeverBreaks(logger as Test.Logger) as Boolean {
+    var goals = [1, 3, 7] as Array<Number>;
+    for (var g = 0; g < goals.size(); g++) {
+        for (var start = 0; start < 7; start++) {
+            var s = ColdLogic.emptyStats();
+            for (var n = 1; n <= 16; n++) {
+                var day = start + n - 1;
+                s = recordDays(s, [day] as Array<Number>, goals[g]);
+                if (streakOn(s, day, goals[g]) != n || streakOn(s, day + 1, goals[g]) != n) {
+                    logger.error("goal " + goals[g] + " start " + start + " day " + n);
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// Update from 0.2.2: every streak that was alive shows the same number and goes on.
+(:test)
+function testUpgradeKeepsStreaks(logger as Test.Logger) as Boolean {
+    var goals = [1, 3, 7] as Array<Number>;
+    for (var g = 0; g < goals.size(); g++) {
+        for (var last = 21; last < 28; last++) {
+            for (var n = 1; n <= 16; n++) {
+                var old = {"last" => D_MON + last, "streak" => n, "lastSec" => 154};
+                var s = ColdLogic.upgradeStats(old, goals[g]);
+                var next = recordDays(s, [last + 1] as Array<Number>, goals[g]);
+                var same = streakOn(s, last, goals[g]) == n && streakOn(s, last + 1, goals[g]) == n;
+                if (!same || streakOn(next, last + 1, goals[g]) != n + 1) {
+                    logger.error("goal " + goals[g] + " last " + last + " streak " + n);
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+(:test)
+function testUpgradeFormat(logger as Test.Logger) as Boolean {
+    var old = {"last" => D_MON + 16, "streak" => 12, "lastSec" => 154};
+    var ok = check(logger, ColdLogic.validStats(old as Object?), "old stats are accepted");
+    ok = ok && check(logger, !ColdLogic.isUpgraded(old as Object?), "and recognised as old");
+    var s = ColdLogic.upgradeStats(old, 3);
+    ok = ok && check(logger, ColdLogic.isUpgraded(s as Object?), "upgraded once");
+    ok = ok && check(logger, ColdLogic.validStats(s as Object?), "0.2.2 can still read it");
+    ok = ok && check(logger, (s["days"] as Number) == 3, "Monday to Wednesday count for the week");
+    ok = ok && check(logger, (s["lastSec"] as Number) == 154, "last duration kept");
+    var none = ColdLogic.upgradeStats({"last" => -1, "streak" => 0, "lastSec" => 0}, 3);
+    ok = ok && check(logger, streakOn(none, 0, 3) == 0, "never used");
+    return ok;
+}
+
+(:test)
+function testStreakLastSession(logger as Test.Logger) as Boolean {
+    var s = ColdLogic.recordShower(ColdLogic.emptyStats(), D_MON + 3, 90, 3);
+    var ok = check(logger, (s["lastSec"] as Number) == 90, "last duration is stored");
+    s = ColdLogic.recordShower(s, D_MON + 3, 135, 3);
+    ok = ok && check(logger, (s["lastSec"] as Number) == 135, "last duration follows the newest session");
+    // Out-of-order save (clock moved back) keeps the last day and the counts.
+    s = ColdLogic.recordShower(s, D_MON + 1, 60, 3);
+    ok = ok && check(logger, (s["last"] as Number) == D_MON + 3, "out-of-order keeps the last day");
+    ok = ok && check(logger, (s["days"] as Number) == 1 && (s["streak"] as Number) == 1, "and adds no day");
+    // The same across a week boundary (Monday, then back to Sunday).
+    var m = recordDays(ColdLogic.emptyStats(), [4, 5, 6, 7, 6] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(m, 7, 3) == 4 && (m["days"] as Number) == 1, "back over midnight on Sunday");
+    // A session saved while the clock was years ahead must not block counting afterwards.
+    var ahead = {"last" => D_MON + 1000, "streak" => 4, "lastSec" => 90, "days" => 1, "need" => 3,
+        "run" => 1};
+    ahead = recordDays(ahead, [0, 1, 2] as Array<Number>, 3);
+    ok = ok && check(logger, (ahead["last"] as Number) == D_MON + 2, "wrong future day is dropped");
+    ok = ok && check(logger, streakOn(ahead, 2, 3) == 7, "streak kept and counting again");
+    return ok;
+}
+
+(:test)
+function testWeeklyGoalChange(logger as Test.Logger) as Boolean {
+    var ok = check(logger, ColdLogic.clampGoal(null) == 3, "default goal");
+    ok = ok && check(logger, ColdLogic.clampGoal("5") == 3, "wrong type gives the default");
+    ok = ok && check(logger, ColdLogic.clampGoal(0) == 1 && ColdLogic.clampGoal(9) == 7, "goal is 1 to 7");
+    ok = ok && check(logger, ColdLogic.nextGoal(3) == 4 && ColdLogic.nextGoal(7) == 1, "goal steps and wraps");
+    ok = ok && check(logger, ColdLogic.goalText(1).equals("1 day") && ColdLogic.goalText(3).equals("3 days"), "goal text");
+    var s = recordDays(ColdLogic.emptyStats(), [0, 1, 2] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(s, 7, 5) == 3, "goal raised after the week: kept");
+    var more = recordDays(s, [4] as Array<Number>, 5);
+    ok = ok && check(logger, streakOn(more, 7, 5) == 4, "raised within the week: an extra session never breaks it");
+    var raised = recordDays(s, [7] as Array<Number>, 5);
+    ok = ok && check(logger, streakOn(raised, 7, 5) == 4, "goes on in the next week");
+    ok = ok && check(logger, streakOn(raised, 14, 5) == 0, "which needs the new goal");
+    var two = recordDays(ColdLogic.emptyStats(), [0, 1] as Array<Number>, 3);
+    ok = ok && check(logger, streakOn(two, 7, 3) == 0 && streakOn(two, 7, 2) == 2, "a lower goal helps at once");
     return ok;
 }
 
 (:test)
 function testStatsValidation(logger as Test.Logger) as Boolean {
     var ok = check(logger, ColdLogic.validStats(ColdLogic.emptyStats() as Object?), "valid stats");
+    ok = ok && check(logger, ColdLogic.isUpgraded(ColdLogic.emptyStats() as Object?), "current format");
     ok = ok && check(logger, !ColdLogic.validStats(null), "null rejected");
     ok = ok && check(logger, !ColdLogic.validStats({"last" => 1} as Object?), "partial rejected");
     ok = ok && check(logger, !ColdLogic.validStats({"last" => "x", "streak" => 1, "lastSec" => 1} as Object?), "wrong type rejected");
@@ -215,12 +345,18 @@ function testTargetAlertWithSkippedTicks(logger as Test.Logger) as Boolean {
     return ok;
 }
 
+// System.getTimer() rolls over from 2147483647 to -2147483648 about 25 days after a reboot. START,
+// UP and holds must keep working then (up to 0.2.2 START was ignored while the timer was negative).
 (:test)
-function testElapsedFromMonotonicTimer(logger as Test.Logger) as Boolean {
-    var ok = check(logger, ColdLogic.elapsedSec(1000, 1000) == 0, "zero at start");
-    ok = ok && check(logger, ColdLogic.elapsedSec(1000, 3999) == 2, "whole seconds");
-    ok = ok && check(logger, ColdLogic.elapsedSec(1000, 121000) == 120, "two minutes");
-    ok = ok && check(logger, ColdLogic.elapsedSec(5000, 4000) == 0, "never negative");
+function testTimerRollover(logger as Test.Logger) as Boolean {
+    var min = -2147483647 - 1;
+    var ok = check(logger, !ColdLogic.isWithin(null, min, 800), "first press with a negative timer counts");
+    ok = ok && check(logger, !ColdLogic.isWithin(null, 5, 800), "first press right after boot counts");
+    ok = ok && check(logger, ColdLogic.isWithin(-5000, -4300, 800), "double press with a negative timer is caught");
+    ok = ok && check(logger, !ColdLogic.isWithin(-5000, -4200, 800), "800 ms later it counts");
+    ok = ok && check(logger, ColdLogic.isWithin(2147483600, min + 100, 800), "double press across the rollover");
+    ok = ok && check(logger, ColdLogic.isLongPress(-5000, -4300), "hold with a negative timer");
+    ok = ok && check(logger, ColdLogic.activeSec(0, 2147483600, min + 9953, true) == 10, "session time across the rollover");
     return ok;
 }
 
@@ -267,7 +403,7 @@ function testLongPressDecision(logger as Test.Logger) as Boolean {
     ok = ok && check(logger, !ColdLogic.isLongPress(1000, 1699), "699 ms is short");
     ok = ok && check(logger, ColdLogic.isLongPress(1000, 1700), "700 ms is a hold");
     ok = ok && check(logger, ColdLogic.isLongPress(1000, 2500), "1.5 s is a hold");
-    ok = ok && check(logger, !ColdLogic.isLongPress(-1, 5000), "unseen press start is not a hold");
+    ok = ok && check(logger, !ColdLogic.isLongPress(null, 5000), "unseen press start is not a hold");
     return ok;
 }
 

@@ -10,6 +10,7 @@ module ColdStore {
     const KEY_STATS = "stats";
     const KEY_OPEN = "open";
     const KEY_TYPE = "type";
+    const KEY_GOAL = "goal";
 
     function loadTarget() as Number {
         try {
@@ -44,11 +45,33 @@ module ColdStore {
         }
     }
 
-    function loadStats() as Dictionary {
+    // Weekly goal, 1 to 7 days (set on the watch).
+    function loadGoal() as Number {
+        try {
+            return ColdLogic.clampGoal(Application.Storage.getValue(KEY_GOAL) as Object?);
+        } catch (error) {
+            return ColdLogic.GOAL_DEFAULT;
+        }
+    }
+
+    function saveGoal(goal as Number) as Void {
+        try {
+            Application.Storage.setValue(KEY_GOAL, goal);
+        } catch (error) {
+        }
+    }
+
+    function loadStats(goal as Number) as Dictionary {
         try {
             var value = Application.Storage.getValue(KEY_STATS);
             if (ColdLogic.validStats(value as Object?)) {
-                return value as Dictionary;
+                if (ColdLogic.isUpgraded(value as Object?)) {
+                    return value as Dictionary;
+                }
+                // First start after an update from 0.2.2 or older: existing streaks go on.
+                var upgraded = ColdLogic.upgradeStats(value as Dictionary, goal);
+                saveStats(upgraded);
+                return upgraded;
             }
         } catch (error) {
         }

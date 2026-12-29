@@ -13,8 +13,8 @@ class KeyDelegate extends WatchUi.InputDelegate {
     // only reports the release (onKey ACTION) after the press time. So a hold is either KEY_MENU,
     // or a KEY_UP action whose press lasted LONG_PRESS_MS: both call onMenuKey exactly once (a
     // KEY_UP release right after a KEY_MENU is swallowed). A short UP acts on release only.
-    private var _upDownAt as Number = -1;
-    private var _menuAt as Number = -10000;
+    private var _upDownAt as Number? = null;
+    private var _menuAt as Number? = null;
 
     public function initialize() {
         InputDelegate.initialize();
@@ -25,6 +25,11 @@ class KeyDelegate extends WatchUi.InputDelegate {
             _upDownAt = System.getTimer();
         }
         return false;
+    }
+
+    // For a screen opened by hold UP: swallows the KEY_UP release that may follow the hold.
+    protected function ignoreUpRelease() as Void {
+        _menuAt = System.getTimer();
     }
 
     // --- Physical keys ------------------------------------------------------------------------
@@ -45,8 +50,8 @@ class KeyDelegate extends WatchUi.InputDelegate {
         var now = System.getTimer();
         if (key == WatchUi.KEY_UP) {
             var downAt = _upDownAt;
-            _upDownAt = -1;
-            if (now - _menuAt < 1500) {
+            _upDownAt = null;
+            if (ColdLogic.isWithin(_menuAt, now, ColdLogic.HOLD_RELEASE_MS)) {
                 return true;
             }
             if (ColdLogic.isLongPress(downAt, now)) {

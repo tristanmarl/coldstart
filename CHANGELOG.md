@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+- **Streaks allow days off.** The streak still counts the days with a session, but a missed day no longer ends it: it goes on as long as every week (Monday to Sunday) has sessions on enough different days. The weekly goal is 3 days by default. Dots under the streak on Home show the running week and turn green when the goal is reached. The week a streak starts in needs no more days than were left in it.
+- **Existing streaks go on.** After the update the same number is shown and counts on. The new rule never gives a lower streak than the old one, so showering every day works as before.
+- **Settings on the watch.** Hold UP on Home now opens Settings with the session type (preselected) and the weekly goal (1 to 7 days): UP/DOWN select, START changes, BACK returns. Before, hold UP switched the type directly.
+- **Fixed: START and UP could stop working** when the watch had been running for about 25 days without a restart (the system timer turns negative then).
+- **Failures are shown.** If saving, discarding or resuming fails, the Paused menu says so instead of not reacting; the session stays paused.
+- A session saved while the watch's date was wrong (far in the future) no longer blocks the streak afterwards.
+- Home: more space between the lines at the top; "No sessions yet" keeps clear of the DOWN marker.
+
 ## 0.2.2
 - **Simpler way to finish.** START pauses and opens a Paused menu: Resume (preselected), Save, Discard. BACK resumes, so nothing ends by accident. Save stores the activity immediately and shows a "Saved" screen with the duration, target result and MIN / AVG / MAX heart rate; any key goes Home. Discard asks "Discard session?" with No preselected.
 - The old summary with its save/discard keys and the "too short" prompt are gone. Short sessions can be saved from the menu; a session cut off by the app stopping is still saved (or discarded under 10 s).

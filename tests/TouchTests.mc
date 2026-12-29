@@ -23,6 +23,9 @@ function testTouchChangesNothing(logger as Test.Logger) as Boolean {
     var menuView = new PausedMenuView();
     ok = ok && check(logger, touchConsumed(new PausedMenuDelegate(menuView)), "paused menu delegate");
     ok = ok && check(logger, menuView.selected == ColdLogic.MENU_RESUME, "touch does not move the menu selection");
+    var settingsView = new SettingsView();
+    ok = ok && check(logger, touchConsumed(new SettingsDelegate(settingsView)), "settings delegate");
+    ok = ok && check(logger, settingsView.selected == ColdLogic.SETTING_TYPE, "touch does not move the settings selection");
     var view = new DiscardConfirmView();
     ok = ok && check(logger, touchConsumed(new DiscardConfirmDelegate(view)), "discard confirm delegate");
     ok = ok && check(logger, app.target == targetBefore, "target unchanged by touch");
@@ -77,5 +80,36 @@ function testOnKeyDispatch(logger as Test.Logger) as Boolean {
     ok = ok && check(logger, base.onKey(enter) && base.onKey(esc), "default START/BACK keys are consumed no-ops");
     app.target = saved;
     ColdStore.saveTarget(saved);
+    return ok;
+}
+
+// Settings: DOWN/UP move, START changes only the selected value, a leftover KEY_UP release of the
+// hold that opened the screen is ignored.
+(:test)
+function testSettingsKeys(logger as Test.Logger) as Boolean {
+    var app = getApp();
+    var typeBefore = app.sessionType;
+    var goalBefore = app.weeklyGoal;
+    app.sessionType = ColdLogic.TYPE_SHOWER;
+    app.weeklyGoal = 6;
+    var up = new WatchUi.KeyEvent(WatchUi.KEY_UP, WatchUi.PRESS_TYPE_ACTION);
+    var down = new WatchUi.KeyEvent(WatchUi.KEY_DOWN, WatchUi.PRESS_TYPE_ACTION);
+    var enter = new WatchUi.KeyEvent(WatchUi.KEY_ENTER, WatchUi.PRESS_TYPE_ACTION);
+    var view = new SettingsView();
+    var settings = new SettingsDelegate(view);
+    var ok = check(logger, view.selected == ColdLogic.SETTING_TYPE, "session type is preselected");
+    ok = ok && check(logger, settings.onKey(up) && view.selected == ColdLogic.SETTING_TYPE, "release of the opening hold is ignored");
+    ok = ok && check(logger, settings.onKey(enter) && app.sessionType == ColdLogic.TYPE_PLUNGE, "START changes the type");
+    ok = ok && check(logger, app.weeklyGoal == 6, "and not the goal");
+    ok = ok && check(logger, settings.onKey(down) && view.selected == ColdLogic.SETTING_GOAL, "DOWN selects the goal");
+    ok = ok && check(logger, settings.onKey(enter) && app.weeklyGoal == 7, "START raises the goal");
+    ok = ok && check(logger, ColdStore.loadGoal() == 7, "goal is stored");
+    ok = ok && check(logger, settings.onKey(enter) && app.weeklyGoal == 1, "quick second press wraps to 1");
+    ok = ok && check(logger, app.sessionType == ColdLogic.TYPE_PLUNGE, "and not the type");
+    ok = ok && check(logger, app.state() == app.STATE_IDLE, "no session started");
+    app.sessionType = typeBefore;
+    app.weeklyGoal = goalBefore;
+    ColdStore.saveType(typeBefore);
+    ColdStore.saveGoal(goalBefore);
     return ok;
 }

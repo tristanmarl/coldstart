@@ -7,6 +7,11 @@ module Navigator {
         WatchUi.switchToView(view, new HomeDelegate(view), WatchUi.SLIDE_DOWN);
     }
 
+    function settings() as Void {
+        var view = new SettingsView();
+        WatchUi.switchToView(view, new SettingsDelegate(view), WatchUi.SLIDE_IMMEDIATE);
+    }
+
     function shower() as Void {
         WatchUi.switchToView(new ShowerView(), new ShowerDelegate(), WatchUi.SLIDE_UP);
     }

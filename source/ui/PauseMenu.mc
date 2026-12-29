@@ -15,7 +15,9 @@ class PausedMenuView extends WatchUi.View {
         Draw.clear(dc);
         var app = getApp();
         var h = dc.getHeight();
-        Draw.text(dc, "Paused", h * 17 / 100, Draw.tiny(dc), Draw.OVER);
+        // A failed save, discard or resume is shown here; the session stays paused.
+        var notice = app.notice;
+        Draw.text(dc, notice != null ? notice as String : "Paused", h * 17 / 100, Draw.tiny(dc), Draw.OVER);
         Draw.textAt(dc, ColdLogic.formatClock(app.elapsed), dc.getWidth() / 2, h * 31 / 100,
             Graphics.FONT_NUMBER_MEDIUM, Graphics.COLOR_WHITE);
         var labels = ["Resume", "Save", "Discard"] as Array<String>;
@@ -61,6 +63,8 @@ class PausedMenuDelegate extends KeyDelegate {
         } else if (_view.selected == ColdLogic.MENU_SAVE) {
             if (app.saveShower()) {
                 Navigator.saved();
+            } else {
+                WatchUi.requestUpdate();
             }
         } else {
             Navigator.confirmDiscard();
@@ -77,6 +81,8 @@ class PausedMenuDelegate extends KeyDelegate {
     private function resume() as Void {
         if (getApp().resumeShower()) {
             Navigator.shower();
+        } else {
+            WatchUi.requestUpdate();
         }
     }
 }
@@ -132,6 +138,8 @@ class DiscardConfirmDelegate extends KeyDelegate {
         if (_view.selected == ColdLogic.CONFIRM_YES) {
             if (app.discardShower()) {
                 Navigator.home();
+            } else {
+                Navigator.pausedMenu();
             }
         } else {
             Navigator.pausedMenu();
