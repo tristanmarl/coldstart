@@ -18,6 +18,8 @@ monkeydo bin/ColdStart-tests.prg fr965 -t   # without -t it launches as an app a
 
 Always pass `-y` to `monkeyc`, including simulator and unit-test builds. Or run `scripts/test.sh`. The SDK runner may exit 1 after reporting all tests passed: read the summary line.
 
+The Mac has one simulator, shared with other projects and sessions: run the tests with `scripts/test.sh` and anything else that needs it as `scripts/sim.sh <command>`; never open or close it in any other way.
+
 ## Style and Testing
 
 Four spaces, typed parameters and returns, `UpperCamelCase` classes, `lowerCamelCase` functions and locals, `UPPER_SNAKE_CASE` constants. Tests are free functions marked `(:test)` taking `Test.Logger`; split long boolean chains into named variables and sequential `check` calls. Prefer focused changes.

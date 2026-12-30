@@ -20,6 +20,8 @@ scripts/test.sh                                # build + run; exit 0 only on "PA
 
 `monkeydo` may exit 1 after a passing run; read the summary line. A stale simulator can hang it (`scripts/test.sh` restarts it).
 
+The Mac has one simulator, shared with other projects and sessions: run the tests with `scripts/test.sh` and anything else that needs it as `scripts/sim.sh <command>`; never open or close it in any other way. The command form only waits for the place; to run the app (`SDK` = the SDK folder): `SDK="$SDK" scripts/sim.sh bash -c 'source scripts/sim.sh; sim_start && "$SDK/bin/monkeydo" bin/ColdStart.prg fr965'`.
+
 ## Architecture
 
 - `source/ColdLogic.mc`: pure logic (target clamp/step, breathing cue `breathCue` (whole session, 4 s in / 6 s out, visual only), vibration schedule, local day index, streak with weekly goal and last-duration stats, crash-recovery credit, HR line). `HrTracker` (in `ColdLogic.mc`) keeps min/max/avg of valid heart-rate samples (30-250 bpm). Unit-tested in `tests/`.
