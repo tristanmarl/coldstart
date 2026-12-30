@@ -32,6 +32,7 @@ for attempt in 1 2 3; do
         2) echo "the simulator was closed or crashed, try $attempt" >&2 ;;
     esac
 done
+sim_stop
 sim_release
 
 SUMMARY="$(grep -E "^(PASSED|FAILED) \(" "$LOG" | tail -1)"
