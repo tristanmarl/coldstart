@@ -217,6 +217,7 @@ class ColdStartApp extends Application.AppBase {
                 Attention.vibrate([new Attention.VibeProfile(100, 200)]);
             }
         } catch (error) {
+            // Only feedback: the pause or resume counts without it.
         }
     }
 
@@ -264,6 +265,7 @@ class ColdStartApp extends Application.AppBase {
                 Attention.backlight(true);
             }
         } catch (error) {
+            // The session goes on, the screen may just turn dark.
         }
     }
 
@@ -311,12 +313,14 @@ class ColdStartApp extends Application.AppBase {
                 }
             }
         } catch (error) {
+            // The session goes on without this vibration.
         }
         try {
             if (kind == ColdLogic.VIBE_REPEAT && (Attention has :playTone)) {
                 Attention.playTone(Attention.TONE_ALERT_HI);
             }
         } catch (error) {
+            // The vibration has to do without the tone.
         }
     }
 
@@ -328,6 +332,7 @@ class ColdStartApp extends Application.AppBase {
                 return info.currentHeartRate as Number;
             }
         } catch (error) {
+            // Try the sensor instead.
         }
         try {
             if (Sensor has :getInfo) {
@@ -337,6 +342,7 @@ class ColdStartApp extends Application.AppBase {
                 }
             }
         } catch (error) {
+            // No heart rate: the screen shows "--".
         }
         return null;
     }

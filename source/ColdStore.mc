@@ -19,6 +19,7 @@ module ColdStore {
                 return ColdLogic.clampTarget(value as Number);
             }
         } catch (error) {
+            // Unreadable: the default target.
         }
         return ColdLogic.TARGET_DEFAULT;
     }
@@ -27,6 +28,7 @@ module ColdStore {
         try {
             Application.Storage.setValue(KEY_TARGET, sec);
         } catch (error) {
+            // Not stored: the value holds until the app closes.
         }
     }
 
@@ -42,6 +44,7 @@ module ColdStore {
         try {
             Application.Storage.setValue(KEY_TYPE, type);
         } catch (error) {
+            // Not stored: the value holds until the app closes.
         }
     }
 
@@ -58,6 +61,7 @@ module ColdStore {
         try {
             Application.Storage.setValue(KEY_GOAL, goal);
         } catch (error) {
+            // Not stored: the value holds until the app closes.
         }
     }
 
@@ -74,6 +78,7 @@ module ColdStore {
                 return upgraded;
             }
         } catch (error) {
+            // Unreadable: start with empty stats.
         }
         return ColdLogic.emptyStats();
     }
@@ -93,6 +98,7 @@ module ColdStore {
         try {
             Application.Storage.setValue(KEY_OPEN, open as Array<Application.Storage.ValueType>);
         } catch (error) {
+            // The session goes on; after a crash the last stored record counts, if any.
         }
     }
 
@@ -108,6 +114,7 @@ module ColdStore {
         try {
             Application.Storage.deleteValue(KEY_OPEN);
         } catch (error) {
+            // A leftover record is credited at the next start, like after a crash.
         }
     }
 

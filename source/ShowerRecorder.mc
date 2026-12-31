@@ -27,6 +27,7 @@ class ShowerRecorder {
             }
             session.discard();
         } catch (error) {
+            // Not recording: the caller gets false.
         }
         _session = null;
         return false;
@@ -63,6 +64,7 @@ class ShowerRecorder {
                 {:mesgType => FitContributor.MESG_TYPE_SESSION, :units => "s"});
             field.setData(targetSec);
         } catch (error) {
+            // The activity is saved without the target.
         }
     }
 
