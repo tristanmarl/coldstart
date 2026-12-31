@@ -1,5 +1,7 @@
 # ColdStart
 
+[![Lint](https://github.com/tristanmarl/coldstart/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/tristanmarl/coldstart/actions/workflows/lint.yml)
+
 <img src="docs/store/icon-500.png" width="96" align="right" alt="ColdStart icon">
 
 ColdStart is a Garmin Connect IQ watch app that times cold showers and cold plunges and saves each one as a Garmin activity (named "Cold Shower" or "Cold Plunge") (Meditation / Breathing, falling back to Generic). It targets 53 five-button Connect IQ 5+ watches (see `manifest.xml`), developed against the Forerunner 965 simulator. Touch is ignored everywhere, so water on the screen cannot start, stop, save or discard anything.
